@@ -94,6 +94,14 @@ func registerDisplayCommands(e *Editor, reg *command.Registry) error {
 		return err
 	}
 	if err := reg.Register(command.Command{
+		Name:        "symbol-overlay-search",
+		Doc:         "Search the buffer's directory for the highlighted symbol at point.",
+		Interactive: true,
+		Fn:          func(command.Env) error { return e.symbolSearch() },
+	}); err != nil {
+		return err
+	}
+	if err := reg.Register(command.Command{
 		Name:        "toggle-line-wrap",
 		Doc:         "Wrap lines wider than the window, or cut them off at its edge.",
 		Interactive: true,
@@ -397,6 +405,23 @@ func (e *Editor) symbolOccur() error {
 		return nil
 	}
 	return e.occur(w.Buf, sym, symbolRegexp(sym))
+}
+
+// symbolSearch lists the lines of the buffer's directory holding the
+// highlighted symbol at point, in a *grep* buffer, as symbolOccur does for
+// the buffer.
+func (e *Editor) symbolSearch() error {
+	w := e.active
+	sym, ok := symbolAt(w.Buf, w.Pt)
+	if !ok {
+		e.Echo("No symbol at point")
+		return nil
+	}
+	dir, err := e.finderDir(false)
+	if err != nil {
+		return err
+	}
+	return e.showResults(grepName, &grepState{root: dir, pattern: sym, re: symbolRegexp(sym), cur: -1})
 }
 
 // symbolRegexp matches sym as a whole symbol. Go's \b is ASCII-only, so it

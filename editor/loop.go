@@ -339,6 +339,7 @@ var symbolOverlayKeys = map[rune]string{
 	'<': "symbol-overlay-first",
 	'r': "symbol-overlay-rename",
 	'o': "symbol-overlay-occur",
+	's': "symbol-overlay-search",
 }
 
 // quitKey reports whether k is C-g.

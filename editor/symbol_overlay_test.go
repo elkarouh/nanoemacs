@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/Borderliner/nem/text"
@@ -150,5 +151,25 @@ func TestSymbolOverlayOccur(t *testing.T) {
 	}
 	if st := e.grepOf(e.Buf()); st == nil || st.count() != 2 {
 		t.Fatalf("want 2 matching lines (foobar is a different symbol)")
+	}
+}
+
+func TestSymbolOverlaySearch(t *testing.T) {
+	root := aProject(t, map[string]string{
+		"sub/a.go": "package sub\n\nvar needle = 1\n",
+		"sub/b.go": "package sub\n\nfunc f() { _ = needle; _ = needled }\n",
+		"other.go": "package main\n\nvar needle = 2\n",
+	})
+	e, _ := newTestEditor(t)
+	visiting(t, e, filepath.Join(root, "sub", "a.go"))
+	e.Active().Pt = text.Pos{Line: 2, Col: 4} // on "needle"
+	press(t, e, "C-.")
+	press(t, e, "s")
+	if got := e.BufferName(e.Buf()); got != grepName {
+		t.Fatalf("buffer = %q, want %q", got, grepName)
+	}
+	st := e.grepOf(e.Buf())
+	if st == nil || st.count() != 2 {
+		t.Fatalf("want 2 whole-word matches in sub/, got %+v", st)
 	}
 }

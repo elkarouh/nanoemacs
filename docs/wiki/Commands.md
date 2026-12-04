@@ -218,6 +218,7 @@ A key in a mode - `dired: f` - works only in that mode's buffers; see [Keybindin
 | `symbol-overlay-occur` |  | List the lines containing the highlighted symbol at point. |
 | `symbol-overlay-prev` |  | Move to the previous occurrence of the highlighted symbol at point. |
 | `symbol-overlay-rename` |  | Rename every occurrence of the highlighted symbol at point. |
+| `symbol-overlay-search` |  | Search the buffer's directory for the highlighted symbol at point. |
 | `toggle-line-numbers` | `C-x n` | Show or hide the line-number gutter. |
 | `toggle-line-wrap` | `C-x x t` | Wrap lines wider than the window, or cut them off at its edge. |
 | `transpose-chars` | `C-t` | Transpose the characters around point. |

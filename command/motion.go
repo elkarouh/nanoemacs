@@ -151,14 +151,7 @@ func lineDelta(e Env, n int) bool {
 	if w.GoalCol == view.GoalColUnset {
 		w.GoalCol = b.Line(w.Pt.Line).DisplayCol(w.Pt.Col)
 	}
-	target := w.Pt.Line + n
-	full := true
-	if target < 0 {
-		target, full = 0, false
-	}
-	if last := b.NumLines() - 1; target > last {
-		target, full = last, false
-	}
+	target, full := b.StepVisible(w.Pt.Line, n)
 	w.Pt.Line = target
 	w.Pt.Col = b.Line(target).RuneAt(w.GoalCol)
 	return full
@@ -333,27 +326,13 @@ func scrollBy(e Env, dir int) error {
 		clearGoal(w)
 		return nil
 	}
-	last := b.NumLines() - 1
-
-	target := w.Pt.Line + lines
-	if target < 0 {
-		target = 0
-	}
-	if target > last {
-		target = last
-	}
+	target, _ := b.StepVisible(w.Pt.Line, lines)
 	w.Pt.Line = target
 	w.Pt = b.ClampPos(w.Pt)
 
 	// Move the viewport with point so its position on screen is roughly
 	// preserved; the render pass reconciles anything left inconsistent.
-	top := w.Top + lines
-	if top < 0 {
-		top = 0
-	}
-	if top > last {
-		top = last
-	}
+	top, _ := b.StepVisible(w.Top, lines)
 	w.SetTop(top)
 
 	clearGoal(w)
@@ -431,7 +410,8 @@ func recenterTopBottom(e Env) error {
 		top, _ := view.StepRows(w.Buf, view.RowOf(w.Buf, w.Pt, width), -above, width)
 		w.Top, w.TopRow = top.Line, top.Row
 	} else {
-		w.SetTop(max(w.Pt.Line-above, 0))
+		top, _ := w.Buf.StepVisible(w.Pt.Line, -above)
+		w.SetTop(top)
 	}
 
 	clearGoal(w)

@@ -67,4 +67,5 @@ func (b *Buffer) noteEdit(line, delta int) {
 		b.dirtyFrom = line
 	}
 	b.lineDelta += delta
+	b.adjustFolds(line, delta)
 }

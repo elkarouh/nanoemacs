@@ -119,6 +119,28 @@ func (w *Window) ScrollToPoint(textHeight, margin int) {
 		margin = max
 	}
 
+	if w.Buf.HasFolds() {
+		top := w.Top
+		if w.Buf.IsHidden(top) {
+			top, _ = w.Buf.StepVisible(top, 0)
+		}
+		if w.Pt.Line < top || w.Buf.VisibleBetween(top, w.Pt.Line, margin) < margin {
+			top, _ = w.Buf.StepVisible(w.Pt.Line, -margin)
+		} else if w.Buf.VisibleBetween(top, w.Pt.Line, textHeight) > textHeight-1-margin {
+			top, _ = w.Buf.StepVisible(w.Pt.Line, -(textHeight - 1 - margin))
+		}
+		last := w.Buf.LastVisibleLine()
+		maxTop, _ := w.Buf.StepVisible(last, -(textHeight - 1))
+		if top > maxTop {
+			top = maxTop
+		}
+		if top < 0 {
+			top = 0
+		}
+		w.Top, w.TopRow = top, 0
+		return
+	}
+
 	top := w.Top
 	if w.Pt.Line < top+margin {
 		top = w.Pt.Line - margin

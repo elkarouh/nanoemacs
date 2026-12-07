@@ -33,11 +33,17 @@ func screenRows(win *view.Window, height, width int, wrap bool) []screenRow {
 	out := make([]screenRow, 0, height)
 	if !wrap {
 		for ln := win.Top; ln < b.NumLines() && len(out) < height; ln++ {
+			if b.IsHidden(ln) {
+				continue
+			}
 			out = append(out, screenRow{line: ln, to: text.RuneIdx(b.Line(ln).Len()), first: true, last: true})
 		}
 		return out
 	}
 	for r := (view.RowPos{Line: win.Top, Row: win.TopRow}); r.Line < b.NumLines() && len(out) < height; r = (view.RowPos{Line: r.Line + 1}) {
+		if b.IsHidden(r.Line) {
+			continue
+		}
 		n := len(b.Line(r.Line).WrapRows(text.ColIdx(width)))
 		for ; r.Row < n && len(out) < height; r.Row++ {
 			from, to, col := view.RowSpan(b, r, width)

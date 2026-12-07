@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/Borderliner/nem/syntax"
@@ -308,6 +309,15 @@ func drawWindow(scr tcell.Screen, rect view.Rect, win *view.Window, active, list
 			default:
 				drawRow(scr, textX, y, textW, l, r, th, paren.onLine(ln), reg, spans, symbols, row)
 			}
+			if r.last {
+				if end, folded := win.Buf.FoldEnd(ln); folded {
+					endCol := l.Width() - win.LeftCol
+					if th.Wrap {
+						endCol = l.DisplayCol(r.to) - r.col
+					}
+					drawFoldMarker(scr, textX, y, textW, int(endCol), end-ln, th, row)
+				}
+			}
 		}
 	}
 
@@ -548,7 +558,7 @@ func placeCursor(scr tcell.Screen, w, h, echoY int, rects map[*view.Window]view.
 	if bidiOn {
 		sx = bidiCursorCol(l, pt.Col, text.ColIdx(textW), f.Active.LeftCol, auto)
 	}
-	sy := pt.Line - f.Active.Top
+	sy := f.Active.Buf.VisibleBetween(f.Active.Top, pt.Line, textH)
 	if th.Wrap {
 		// On the row that holds point: the rows drawWindow drew, from the
 		// same function, so the two agree.
@@ -578,4 +588,27 @@ func placeCursor(scr tcell.Screen, w, h, echoY int, rects map[*view.Window]view.
 	}
 	paintExtraCursors(scr, rect, gw, textH, textW, f, th)
 	scr.ShowCursor(rect.X+gw+sx, rect.Y+sy)
+}
+
+// drawFoldMarker draws a dimmed " … (N lines)" indicator after a folded
+// header line's text when there is room on the row.
+func drawFoldMarker(scr tcell.Screen, x, y, width, col, hidden int, th Theme, row tcell.Style) {
+	if col < 0 {
+		col = 0
+	}
+	if col >= width {
+		return
+	}
+	label := " … (" + strconv.Itoa(hidden) + " lines)"
+	if hidden == 1 {
+		label = " … (1 line)"
+	}
+	st := overlay(th.Trunc, row)
+	for _, r := range label {
+		if col >= width {
+			break
+		}
+		scr.SetContent(x+col, y, r, nil, st)
+		col++
+	}
 }

@@ -429,6 +429,9 @@ func New(scr tcell.Screen) (*Editor, error) {
 	if err := registerDisplayCommands(e, reg); err != nil {
 		return nil, fmt.Errorf("registering display commands: %w", err)
 	}
+	if err := registerFoldCommands(e, reg); err != nil {
+		return nil, fmt.Errorf("registering fold commands: %w", err)
+	}
 	if err := registerPasteCommand(e, reg); err != nil {
 		return nil, fmt.Errorf("registering %s: %w", pasteCommand, err)
 	}

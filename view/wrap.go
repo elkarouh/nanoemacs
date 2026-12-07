@@ -28,9 +28,13 @@ func RowOf(b *text.Buffer, p text.Pos, width int) RowPos {
 	return RowPos{p.Line, text.RowOf(b.Line(p.Line).WrapRows(text.ColIdx(width)), p.Col)}
 }
 
-// clampRow keeps r within the buffer's rows.
+// clampRow keeps r within the buffer's visible rows.
 func clampRow(b *text.Buffer, r RowPos, width int) RowPos {
 	r.Line = min(max(r.Line, 0), b.NumLines()-1)
+	if b.IsHidden(r.Line) {
+		r.Line, _ = b.StepVisible(r.Line, 0)
+		r.Row = 0
+	}
 	r.Row = min(max(r.Row, 0), rows(b, r.Line, width)-1)
 	return r
 }
@@ -45,10 +49,12 @@ func StepRows(b *text.Buffer, r RowPos, n, width int) (RowPos, int) {
 		switch {
 		case r.Row+1 < rows(b, r.Line, width):
 			r.Row++
-		case r.Line+1 < b.NumLines():
-			r = RowPos{r.Line + 1, 0}
 		default:
-			return r, moved
+			next, ok := b.StepVisible(r.Line, 1)
+			if !ok || next == r.Line {
+				return r, moved
+			}
+			r = RowPos{next, 0}
 		}
 		moved++
 	}
@@ -56,11 +62,12 @@ func StepRows(b *text.Buffer, r RowPos, n, width int) (RowPos, int) {
 		switch {
 		case r.Row > 0:
 			r.Row--
-		case r.Line > 0:
-			r.Line--
-			r.Row = rows(b, r.Line, width) - 1
 		default:
-			return r, moved
+			prev, ok := b.StepVisible(r.Line, -1)
+			if !ok || prev == r.Line {
+				return r, moved
+			}
+			r = RowPos{prev, rows(b, prev, width) - 1}
 		}
 		moved++
 	}
@@ -104,6 +111,9 @@ func rowsBetween(buf *text.Buffer, a, b RowPos, width, limit int) int {
 	}
 	n := rows(buf, a.Line, width) - a.Row
 	for ln := a.Line + 1; ln < b.Line && n <= limit; ln++ {
+		if buf.IsHidden(ln) {
+			continue
+		}
 		n += rows(buf, ln, width)
 	}
 	return n + b.Row
@@ -126,7 +136,7 @@ func (w *Window) ScrollToPointWrapped(textHeight, margin, width int) {
 		top, _ = StepRows(b, pt, -(textHeight - 1 - margin), width)
 	}
 
-	last := b.NumLines() - 1
+	last := b.LastVisibleLine()
 	maxTop, _ := StepRows(b, RowPos{last, rows(b, last, width) - 1}, -(textHeight - 1), width)
 	if maxTop.Before(top) {
 		top = maxTop

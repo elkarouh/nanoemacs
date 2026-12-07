@@ -669,6 +669,9 @@ func (e *Editor) keepPromptWindow() {
 // was already diverging.
 func (e *Editor) frame() ui.Frame {
 	e.sidebarSync()
+	if e.active != nil && e.active.Buf != nil && e.active.Buf.IsHidden(e.active.Pt.Line) {
+		e.active.Buf.UnfoldContaining(e.active.Pt.Line)
+	}
 	// The editor owns the name map, so it is the only thing that can tell the
 	// renderer what a path-less buffer is called.
 	f := ui.Frame{

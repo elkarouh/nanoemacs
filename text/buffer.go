@@ -53,6 +53,9 @@ type Buffer struct {
 	readOnly bool
 	// guard, when set, vets each edit before it is made. See SetEditGuard.
 	guard EditGuard
+
+	// folds holds active line-fold ranges, sorted by Start. See fold.go.
+	folds []FoldRange
 }
 
 // EditGuard vets an edit: the deletion of the text between from and to, or,

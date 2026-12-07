@@ -194,6 +194,10 @@ var defaultBindings = []struct{ Spec, Command string }{
 	// toggle-truncate-lines, which wraps lines as toggle-line-wrap does.
 	{"C-x n", "toggle-line-numbers"},
 	{"C-x x t", "toggle-line-wrap"},
+	{"C-x x f", "fold-toggle"},
+	{"C-x x F", "fold-all"},
+	{"C-x x u", "unfold-all"},
+	{"C-+", "fold-toggle-all"},
 
 	// Session.
 	{"C-g", "keyboard-quit"},

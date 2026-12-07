@@ -237,6 +237,10 @@ These work everywhere, unless a mode or a prompt below gives a key a meaning of 
 |---|---|---|
 | `C-x n` | `toggle-line-numbers` | Show or hide the line-number gutter. |
 | `C-x x t` | `toggle-line-wrap` | Wrap lines wider than the window, or cut them off at its edge. |
+| `C-x x f` | `fold-toggle` | Fold or unfold the Python def or class block at point. |
+| `C-x x F` | `fold-all` | Fold every top-level and nested def or class block in this Python-like buffer. |
+| `C-x x u` | `unfold-all` | Unfold every folded block in this buffer. |
+| `C-+` | `fold-toggle-all` | Fold every def or class block in this Python-like buffer, or unfold all if any are folded. |
 
 ### Session
 

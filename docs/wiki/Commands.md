@@ -81,6 +81,9 @@ A key in a mode - `dired: f` - works only in that mode's buffers; see [Keybindin
 | `fd-find-file` |  | Visit the file at point in the fd results, or list the directory there in dired. |
 | `fill-paragraph` | `M-q` | Re-wrap the paragraph at point to the fill column. |
 | `find-file` | `C-x C-f` | Visit a file in the current window, creating it if absent. |
+| `fold-all` | `C-x x F` | Fold every top-level and nested def or class block in this Python-like buffer. |
+| `fold-toggle` | `C-x x f` | Fold or unfold the Python def or class block at point. |
+| `fold-toggle-all` | `C-+` | Fold every def or class block in this Python-like buffer, or unfold all if any are folded. |
 | `forward-char` | `C-f` | Move point one grapheme forward. |
 | `forward-paragraph` | `M-}` | Move to the end of the paragraph, ARG paragraphs forward. |
 | `forward-sexp` | `C-M-f` | Move over the next balanced expression, ARG times. |
@@ -224,6 +227,7 @@ A key in a mode - `dired: f` - works only in that mode's buffers; see [Keybindin
 | `transpose-chars` | `C-t` | Transpose the characters around point. |
 | `transpose-words` |  | Transpose the words around point. |
 | `undo` | `C-_` `C-x u` | Undo the most recent change. |
+| `unfold-all` | `C-x x u` | Unfold every folded block in this buffer. |
 | `upcase-region` | `C-x C-u` | Convert the region to upper case. |
 | `upcase-word` | `M-u` | Convert the following word to upper case. |
 | `vc-next-action` | `C-x v v` | Save the file, stage it and commit it, with the message typed on the prompt. The commit holds this file alone, as C-x v v does in emacs. |

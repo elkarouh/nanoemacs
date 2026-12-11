@@ -23,6 +23,7 @@ func RegisterBuffers(r *Registry) error {
 		{Name: "find-file", Doc: "Visit a file in the current window, creating it if absent.", Fn: findFile},
 		{Name: "save-buffer", Doc: "Save the current buffer, prompting for a name if it has none.", Fn: saveBuffer},
 		{Name: "write-file", Doc: "Save the current buffer under a new name.", Fn: writeFile},
+		{Name: "write-region", Doc: "Write the current region into a specified file.", Fn: writeRegion},
 		{Name: "save-some-buffers", Doc: "Offer to save each modified buffer.", Fn: saveSomeBuffers},
 		// buffers
 		{Name: "switch-to-buffer", Doc: "Display another buffer, creating it if the name is new.", Fn: switchToBuffer},
@@ -136,6 +137,64 @@ func writeFile(e Env) error {
 	return nil
 }
 
+// writeRegion writes the text between point and mark to a file without
+// changing the current buffer's file or modified state.
+func writeRegion(e Env) error {
+	if !requireMark(e) {
+		return nil
+	}
+	lo, hi := region(e)
+	b := e.Buf()
+	path, err := e.ReadString(ReadOpts{
+		Prompt:   "Write region to file: ",
+		Initial:  defaultWriteDir(b),
+		History:  "file",
+		Complete: cachedPaths(completeWritePath),
+		Descend:  IsDirCandidate,
+		Icon:     icons.ForCandidate,
+		Rewrite:  RestartPath,
+	})
+	if err != nil {
+		return err
+	}
+	if path == "" {
+		return nil
+	}
+	path = ExpandPath(path)
+	if ok, err := confirmOverwritePath(e, path); !ok || err != nil {
+		return err
+	}
+	if err := e.WriteFile(path, []byte(string(b.Text(lo, hi)))); err != nil {
+		return err
+	}
+	b.DeactivateMark()
+	e.Echo("Wrote %s", path)
+	return nil
+}
+
+// defaultWriteDir returns the directory to pre-fill in write-region's prompt,
+// ending with a path separator so the user can either type a filename in that
+// directory or backspace up to parent directories.
+func defaultWriteDir(b *text.Buffer) string {
+	sep := string(filepath.Separator)
+	var dir string
+	if p := b.Path(); p != "" {
+		if abs, err := filepath.Abs(p); err == nil {
+			p = abs
+		}
+		dir = filepath.Dir(p)
+	} else if wd, err := os.Getwd(); err == nil {
+		dir = wd
+	}
+	if dir == "" {
+		return ""
+	}
+	if !strings.HasSuffix(dir, sep) {
+		dir += sep
+	}
+	return dir
+}
+
 // confirmReplace asks before write-file writes over a file other than the
 // buffer's own, and reports whether to go ahead.
 //
@@ -150,6 +209,16 @@ func confirmReplace(e Env, b *text.Buffer, path string) (bool, error) {
 	}
 	if abs == b.Path() {
 		return true, nil
+	}
+	return confirmOverwritePath(e, path)
+}
+
+// confirmOverwritePath asks before writing over an existing file at path, and
+// reports whether to go ahead.
+func confirmOverwritePath(e Env, path string) (bool, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		abs = path
 	}
 	// Nothing there, or a directory the write will fail on anyway: there is
 	// nothing to lose, so nothing to ask.

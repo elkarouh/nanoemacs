@@ -901,6 +901,15 @@ func (e *Editor) SaveBuffer(b *text.Buffer, path string) error {
 	return nil
 }
 
+// WriteFile writes data to path without adopting it as any buffer's file.
+func (e *Editor) WriteFile(path string, data []byte) error {
+	if path == "" {
+		return text.ErrNoPath
+	}
+	e.backupBeforeWrite(path)
+	return text.WriteFile(path, data)
+}
+
 // adopt registers b as a live buffer under name, most recently visited first.
 func (e *Editor) adopt(b *text.Buffer, name string) {
 	e.buffers = append([]*text.Buffer{b}, e.buffers...)

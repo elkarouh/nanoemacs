@@ -50,7 +50,7 @@ func TestRegisterBuffersRegistersEveryCommand(t *testing.T) {
 		t.Fatalf("RegisterBuffers: %v", err)
 	}
 	want := []string{
-		"find-file", "save-buffer", "write-file", "save-some-buffers",
+		"find-file", "save-buffer", "write-file", "write-region", "save-some-buffers",
 		"switch-to-buffer", "next-buffer", "previous-buffer", "kill-buffer", "list-buffers",
 		"split-window-below", "split-window-right", "delete-other-windows",
 		"delete-window", "other-window",
@@ -631,6 +631,172 @@ func TestWriteFileDoesNotAskWhenNothingIsReplaced(t *testing.T) {
 		if got := savedPaths(e); !slices.Equal(got, []string{target}) {
 			t.Errorf("saved %q, want %q", got, target)
 		}
+	}
+}
+
+// --- write-region --------------------------------------------------------
+
+func TestWriteRegionRequiresMark(t *testing.T) {
+	e := newEnv("hello world")
+	e.Replies = []string{"/tmp/out.txt"}
+
+	mustRun(t, e, "write-region")
+
+	if len(e.Prompts) != 0 {
+		t.Errorf("prompted %q without a mark", e.Prompts)
+	}
+	if len(e.Saves) != 0 {
+		t.Errorf("wrote %d file(s) without a mark", len(e.Saves))
+	}
+	if len(e.Echoes) == 0 || !strings.Contains(e.Echoes[len(e.Echoes)-1], "No mark set") {
+		t.Errorf("echoes = %q, want 'No mark set'", e.Echoes)
+	}
+}
+
+func TestWriteRegionWritesSelectedSpanAndPreservesBufferState(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		mark text.Pos
+		pt   text.Pos
+		want string
+	}{
+		{"forward", text.Pos{Line: 0, Col: 6}, text.Pos{Line: 1, Col: 3}, "world\nfoo"},
+		{"reversed", text.Pos{Line: 1, Col: 3}, text.Pos{Line: 0, Col: 6}, "world\nfoo"},
+		{"empty", text.Pos{Line: 0, Col: 2}, text.Pos{Line: 0, Col: 2}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newEnv("hello world\nfoobar")
+			b := e.Buf()
+			b.SetPath("/tmp/orig.txt")
+			b.SetModified(true)
+			b.SetMark(tc.mark)
+			b.ActivateMark()
+			e.Win().Pt = tc.pt
+			target := filepath.Join(t.TempDir(), "region.txt")
+			e.Replies = []string{target}
+
+			mustRun(t, e, "write-region")
+
+			if len(e.Saves) != 1 {
+				t.Fatalf("writes = %d, want 1", len(e.Saves))
+			}
+			if e.Saves[0].Path != target {
+				t.Errorf("wrote path = %q, want %q", e.Saves[0].Path, target)
+			}
+			if e.Saves[0].Content != tc.want {
+				t.Errorf("wrote content = %q, want %q", e.Saves[0].Content, tc.want)
+			}
+			if got := e.Files[target]; got != tc.want {
+				t.Errorf("Files[%q] = %q, want %q", target, got, tc.want)
+			}
+			if b.Path() != "/tmp/orig.txt" {
+				t.Errorf("buffer path changed to %q, want /tmp/orig.txt", b.Path())
+			}
+			if !b.Modified() {
+				t.Error("buffer became unmodified after write-region, want modified")
+			}
+			if b.MarkActive() {
+				t.Error("mark stayed active after write-region")
+			}
+			if len(e.Echoes) == 0 || e.Echoes[len(e.Echoes)-1] != "Wrote "+target {
+				t.Errorf("echoes = %q, want %q", e.Echoes, "Wrote "+target)
+			}
+		})
+	}
+}
+
+func TestWriteRegionQuitAtPromptWritesNothing(t *testing.T) {
+	e := newEnv("hello world")
+	e.Buf().SetMark(text.Pos{Line: 0, Col: 0})
+	e.Buf().ActivateMark()
+	e.Win().Pt = text.Pos{Line: 0, Col: 5}
+	e.Replies = []string{commandtest.Quit}
+
+	if err := runCmd(t, e, "write-region"); !errors.Is(err, command.ErrQuit) {
+		t.Fatalf("err = %v, want ErrQuit", err)
+	}
+	if len(e.Saves) != 0 {
+		t.Errorf("C-g still wrote %d file(s)", len(e.Saves))
+	}
+	if !e.Buf().MarkActive() {
+		t.Error("mark deactivated after C-g, want still active")
+	}
+}
+
+func TestWriteRegionAsksBeforeOverwritingExistingFile(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		answer  rune
+		wantErr error
+		wrote   bool
+	}{
+		{"no", 'n', nil, false},
+		{"quit", commandtest.QuitChar, command.ErrQuit, false},
+		{"yes", 'y', nil, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			existing := filepath.Join(dir, "existing.txt")
+			if err := os.WriteFile(existing, []byte("precious"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			e := newEnv("hello world")
+			e.Buf().SetPath(existing)
+			e.Buf().SetMark(text.Pos{Line: 0, Col: 0})
+			e.Win().Pt = text.Pos{Line: 0, Col: 5}
+			e.Replies = []string{existing}
+			e.Chars = []rune{tc.answer}
+
+			if err := runCmd(t, e, "write-region"); !errors.Is(err, tc.wantErr) {
+				t.Fatalf("returned %v, want %v", err, tc.wantErr)
+			}
+			if len(e.CharPrompts) != 1 || !strings.Contains(e.CharPrompts[0], "exists") {
+				t.Errorf("questions %q, want one asking about the existing file", e.CharPrompts)
+			}
+			if tc.wrote {
+				if len(e.Saves) != 1 || e.Saves[0].Content != "hello" {
+					t.Errorf("writes = %+v, want single write of %q", e.Saves, "hello")
+				}
+				return
+			}
+			if len(e.Saves) != 0 {
+				t.Errorf("wrote %+v after %q", e.Saves, tc.answer)
+			}
+		})
+	}
+}
+
+func TestWriteRegionInitialDirAllowsGoingUp(t *testing.T) {
+	dir := t.TempDir()
+	e := newEnv("hello world")
+	e.Buf().SetPath(filepath.Join(dir, "sub", "file.txt"))
+	e.Buf().SetMark(text.Pos{Line: 0, Col: 0})
+	e.Win().Pt = text.Pos{Line: 0, Col: 5}
+	e.Replies = []string{""}
+
+	mustRun(t, e, "write-region")
+
+	want := filepath.Join(dir, "sub") + string(filepath.Separator)
+	if got := lastOpts(t, e).Initial; got != want {
+		t.Errorf("Initial = %q, want %q", got, want)
+	}
+}
+
+func TestWriteRegionFailedWritePreservesError(t *testing.T) {
+	e := newEnv("hello world")
+	e.Buf().SetMark(text.Pos{Line: 0, Col: 0})
+	e.Buf().ActivateMark()
+	e.Win().Pt = text.Pos{Line: 0, Col: 5}
+	e.Replies = []string{filepath.Join(t.TempDir(), "out.txt")}
+	boom := errors.New("disk full")
+	e.SaveErr = boom
+
+	err := runCmd(t, e, "write-region")
+	if !errors.Is(err, boom) {
+		t.Fatalf("err = %v, want %v", err, boom)
+	}
+	if !e.Buf().MarkActive() {
+		t.Error("mark deactivated after failed write, want still active")
 	}
 }
 

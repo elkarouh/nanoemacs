@@ -322,3 +322,30 @@ func TestPrefixArgumentSkipsThePrompt(t *testing.T) {
 	}
 	wantPt(t, e, 0, 4)
 }
+
+func TestMinibufferBackspaceDeletesDirectorySegment(t *testing.T) {
+	e, scr := newTestEditor(t)
+	feed(t, scr, key(t, "<backspace>", "<backspace>"), txt("out.txt"), key(t, "M-RET"))
+
+	var got string
+	if err := e.Registry().Register(command.Command{
+		Name: "test-path-backspace", Doc: "t", Interactive: true,
+		Fn: func(env command.Env) error {
+			ans, err := env.ReadString(command.ReadOpts{
+				Prompt:  "Path: ",
+				Initial: "/alpha/beta/gamma/",
+				Descend: command.IsDirCandidate,
+			})
+			got = ans
+			return err
+		},
+	}); err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	if err := e.Run("test-path-backspace"); err != nil {
+		t.Fatalf("test-path-backspace: %v", err)
+	}
+	if want := "/alpha/out.txt"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

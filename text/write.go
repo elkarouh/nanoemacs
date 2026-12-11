@@ -31,6 +31,12 @@ var writeData = func(f *os.File, data []byte) error {
 	return err
 }
 
+// WriteFile writes data to path, replacing it atomically when possible. A link
+// is followed and what it points at written; the link stays a link.
+func WriteFile(path string, data []byte) error {
+	return writeFile(path, data)
+}
+
 // writeFile replaces the contents of the file at path with data. A link is
 // followed, and what it points at written; the link stays a link.
 func writeFile(path string, data []byte) error {

@@ -397,6 +397,10 @@ type Env interface {
 	// where a bug costs the user the work they were trying to protect.
 	SaveBuffer(b *text.Buffer, path string) error
 
+	// WriteFile writes raw bytes to path without adopting it as any buffer's
+	// file or changing modified state, which is write-region.
+	WriteFile(path string, data []byte) error
+
 	// --- windows ---------------------------------------------------------
 
 	// SplitWindow splits the active window, side by side when vertical is

@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"os"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -496,6 +497,29 @@ func (ms *miniState) replace(e *Editor, s string) {
 	}
 	ms.win.Pt = ms.buf.End()
 	e.afterMiniEdit()
+}
+
+// deletePathSegment erases the trailing directory segment when backspacing at
+// the end of a directory path in a path prompt (Descend != nil), so walking up
+// a directory tree takes one Backspace per directory instead of one per rune.
+func (ms *miniState) deletePathSegment(e *Editor) bool {
+	if ms.opts.Descend == nil || ms.win.Pt != ms.buf.End() {
+		return false
+	}
+	cur := ms.contents()
+	if len(cur) < 2 || !os.IsPathSeparator(cur[len(cur)-1]) {
+		return false
+	}
+	trimmed := cur[:len(cur)-1]
+	cut := strings.LastIndexFunc(trimmed, func(r rune) bool {
+		return r < 128 && os.IsPathSeparator(byte(r))
+	})
+	next := ""
+	if cut >= 0 {
+		next = trimmed[:cut+1]
+	}
+	ms.replace(e, next)
+	return true
 }
 
 // historyStep shows the history entry d steps older (d > 0) or newer, coming

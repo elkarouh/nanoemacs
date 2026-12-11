@@ -428,6 +428,22 @@ func (f *Fake) SaveBuffer(b *text.Buffer, path string) error {
 	return nil
 }
 
+// WriteFile records the write and updates Files without touching the real
+// file system.
+func (f *Fake) WriteFile(path string, data []byte) error {
+	content := string(data)
+	f.Saves = append(f.Saves, Save{Path: path, Content: content})
+	if err := f.SaveErr; err != nil {
+		f.SaveErr = nil
+		return err
+	}
+	if path == "" {
+		return text.ErrNoPath
+	}
+	f.Files[path] = content
+	return nil
+}
+
 // --- command.Env: windows ---
 
 func (f *Fake) SplitWindow(vertical bool) error {

@@ -410,6 +410,9 @@ func (e *Editor) runKeyCommand(name string, k keymap.Key, from *keymap.Map) {
 	if e.mini != nil && e.mini.moveList(e, name) {
 		return
 	}
+	if e.mini != nil && name == "delete-backward-char" && e.mini.deletePathSegment(e) {
+		return
+	}
 	e.seq.LastRune = k.Rune
 	e.dispatchReporting(name)
 	e.afterMiniEdit()
